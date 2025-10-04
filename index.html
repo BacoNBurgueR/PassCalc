@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Passe de Batalha - Calculadora</title>
+<style>
+body{
+  margin:0;
+  font-family: Arial, sans-serif;
+  background:#0f1724;
+  color:#e6eef8;
+  display:flex;
+  justify-content:center;
+  padding:20px;
+  font-size:16px;
+}
+.wrap{
+  width:100%;
+  max-width:500px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+header{text-align:center;margin-bottom:20px;}
+header h1{margin:0 0 8px;font-size:26px;}
+header p{margin:0;font-size:16px;color:#9aa0b0;}
+
+.summary{
+  width:100%;
+  padding:16px;
+  border-radius:10px;
+  margin-bottom:20px;
+  text-align:center;
+  transition: background 0.3s ease;
+}
+.summary p{margin:8px 0;font-size:16px;}
+.summary input[type="number"]{
+  padding:8px 10px;
+  width:70px;
+  border-radius:5px;
+  border:none;
+  text-align:center;
+  margin-top:5px;
+  font-size:16px;
+}
+.checkbox-deluxe{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:8px;
+  font-size:16px;
+  color:#e6eef8;
+  margin:10px 0;
+}
+.missions-row{
+  display:flex;
+  justify-content:space-between;
+  margin:8px 0;
+  width:100%;
+}
+.mission{
+  flex:1;
+  margin:0 4px;
+  padding:10px;
+  border-radius:8px;
+  text-align:center;
+  font-weight:bold;
+}
+.mission.gold{background:#FFD700; color:#000;}
+.mission.silver{background:#C0C0C0; color:#000;}
+.mission.bronze{background:#CD7F32; color:#fff;}
+.mission label{
+  display:block;
+  font-weight:bold;
+  margin-bottom:4px;
+  font-size:16px;
+}
+.mission input{
+  width:70px;
+  border-radius:5px;
+  border:none;
+  text-align:center;
+  margin-top:5px;
+  font-size:16px;
+}
+.daily-row{
+  display:flex;
+  justify-content:space-around;
+  margin:12px 0;
+  width:100%;
+}
+.daily{
+  flex:1;
+  margin:0 4px;
+  padding:14px;
+  border-radius:10px;
+  background:#111827;
+  font-weight:bold;
+  font-size:18px;
+}
+.daily span{
+  display:block;
+  font-size:22px;
+  margin-top:4px;
+  color:#fff;
+}
+.explanation{
+  font-size:16px;
+  color:#cbd5e1;
+  margin-bottom:10px;
+  text-align:center;
+}
+.details{
+  font-size:16px;
+  color:#e6eef8;
+  margin-top:10px;
+  text-align:left;
+  background:#111827;
+  padding:10px;
+  border-radius:8px;
+}
+.details p{
+  margin:4px 0;
+}
+.can-finish{
+  font-size:22px;
+  font-weight:bold;
+}
+.can-finish #viable strong{
+  font-weight:bold;
+}
+#additionalInfo p{
+  margin:4px 0;
+  font-size:16px;
+  text-align:center;
+  color:#cbd5e1;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Passe de Batalha — Calculadora</h1>
+    <p>Início: 04/09/2025 · Fim: 16/10/2025 às 10:00</p>
+  </header>
+
+  <div class="summary" id="summary">
+    <p class="explanation">
+      Informe os pontos que você possui atualmente e selecione quantas missões ainda é possível concluir. O sistema calculará automaticamente se é possível terminar o passe dentro do prazo.
+    </p>
+
+    <p>Pontos do jogador: <input type="number" id="playerPoints" value="0" min="0"></p>
+    <label class="checkbox-deluxe"><input type="checkbox" id="deluxe"> Possui passe deluxe?</label>
+
+    <div class="missions-row">
+      <div class="mission gold">
+        <label for="goldInput">Gold</label>
+        <input type="number" id="goldInput" value="0" min="0" max="4">
+      </div>
+      <div class="mission silver">
+        <label for="silverInput">Silver</label>
+        <input type="number" id="silverInput" value="0" min="0" max="11">
+      </div>
+      <div class="mission bronze">
+        <label for="bronzeInput">Bronze</label>
+        <input type="number" id="bronzeInput" value="0" min="0" max="11">
+      </div>
+    </div>
+
+    <div class="daily-row">
+      <div class="daily">Diárias Free <span id="countDailyFree">0</span></div>
+      <div class="daily">Diárias Deluxe <span id="countDailyDeluxe">0</span></div>
+    </div>
+
+    <p class="can-finish">É possível terminar o passe? <span id="viable"><strong>Sim</strong></span></p>
+    <div id="additionalInfo"></div>
+
+    <div class="details" id="details">
+      <p>Gold: 0 pts</p>
+      <p>Silver: 0 pts</p>
+      <p>Bronze: 0 pts</p>
+      <p>Diárias Free: 0 pts</p>
+      <p>Diárias Deluxe: 0 pts</p>
+      <p><strong>Total acumulado: 0 pts</strong></p>
+    </div>
+  </div>
+</div>
+
+<script>
+const pointsMap = { bronze:100, silver:200, gold:300, dailyFree:25, dailyDeluxe:40 };
+const totalPoints = 5000;
+
+function clamp(value,min,max){ return Math.max(min,Math.min(max,value)); }
+
+function calculateOptimizedDaily(remaining,hasDeluxe){
+    let dailyFreeCount = 0;
+    let dailyDeluxeCount = 0;
+    if(!hasDeluxe){
+        dailyFreeCount = Math.max(0,Math.ceil(remaining/pointsMap.dailyFree));
+        return {dailyFreeCount,dailyDeluxeCount};
+    }
+    let bestTotalDays = Infinity, bestDeluxe=0, bestFree=0;
+    let maxDeluxe = Math.ceil(remaining/pointsMap.dailyDeluxe);
+    for(let d=0; d<=maxDeluxe; d++){
+        let leftover = remaining - d*pointsMap.dailyDeluxe;
+        let f = leftover>0 ? Math.ceil(leftover/pointsMap.dailyFree) : 0;
+        let totalDays = Math.max(d,f);
+        if(totalDays<bestTotalDays || (totalDays===bestTotalDays && d>bestDeluxe)){
+            bestTotalDays=totalDays;
+            bestDeluxe=d;
+            bestFree=f;
+        }
+    }
+    return {dailyFreeCount:bestFree,dailyDeluxeCount:bestDeluxe};
+}
+
+function updateCalculations(){
+  let playerPoints=parseInt(document.getElementById('playerPoints').value)||0;
+  let goldCount=clamp(parseInt(document.getElementById('goldInput').value)||0,0,4);
+  let silverCount=clamp(parseInt(document.getElementById('silverInput').value)||0,0,11);
+  let bronzeCount=clamp(parseInt(document.getElementById('bronzeInput').value)||0,0,11);
+
+  document.getElementById('goldInput').value=goldCount;
+  document.getElementById('silverInput').value=silverCount;
+  document.getElementById('bronzeInput').value=bronzeCount;
+
+  let hasDeluxe=document.getElementById('deluxe').checked;
+
+  let goldPoints=goldCount*pointsMap.gold;
+  let silverPoints=silverCount*pointsMap.silver;
+  let bronzePoints=bronzeCount*pointsMap.bronze;
+
+  let totalAccumulated=playerPoints+goldPoints+silverPoints+bronzePoints;
+  let remaining=Math.max(0,totalPoints-totalAccumulated);
+
+  const dailyCounts=calculateOptimizedDaily(remaining,hasDeluxe);
+  let dailyFreeCount=dailyCounts.dailyFreeCount;
+  let dailyDeluxeCount=dailyCounts.dailyDeluxeCount;
+  let dailyFreePoints=dailyFreeCount*pointsMap.dailyFree;
+  let dailyDeluxePoints=dailyDeluxeCount*pointsMap.dailyDeluxe;
+  let totalWithDailies=totalAccumulated+dailyFreePoints+dailyDeluxePoints;
+
+  const remainingDays=Math.ceil(remaining/(hasDeluxe?(pointsMap.dailyFree+pointsMap.dailyDeluxe):pointsMap.dailyFree));
+  const canFinish=remainingDays<=daysUntilEnd();
+
+  document.getElementById('countDailyFree').textContent=dailyFreeCount;
+  document.getElementById('countDailyDeluxe').textContent=dailyDeluxeCount;
+  document.getElementById('viable').innerHTML=`<strong>${canFinish?'Sim':'Não'}</strong>`;
+  document.getElementById('summary').style.background=canFinish?'#166534':'#991b1b';
+
+  const now=new Date();
+  let daysNeeded=Math.max(dailyFreeCount,dailyDeluxeCount);
+  let finishDate=new Date(now.getTime());
+  finishDate.setDate(finishDate.getDate()+daysNeeded);
+  const options={day:'2-digit',month:'2-digit',year:'numeric'};
+  document.getElementById('additionalInfo').innerHTML=`<p>Data prevista para completar o passe: ${finishDate.toLocaleDateString('pt-BR',options)}</p>`;
+
+  const detailsEl=document.getElementById('details');
+  detailsEl.innerHTML=`
+    <p>Gold: ${goldPoints} pts (${goldCount} x ${pointsMap.gold})</p>
+    <p>Silver: ${silverPoints} pts (${silverCount} x ${pointsMap.silver})</p>
+    <p>Bronze: ${bronzePoints} pts (${bronzeCount} x ${pointsMap.bronze})</p>
+    <p>Diárias Free: ${dailyFreePoints} pts (${dailyFreeCount} x ${pointsMap.dailyFree})</p>
+    <p>Diárias Deluxe: ${dailyDeluxePoints} pts (${dailyDeluxeCount} x ${pointsMap.dailyDeluxe})</p>
+    <p><strong>Total acumulado: ${totalWithDailies} pts</strong></p>
+  `;
+}
+
+function daysUntilEnd(){
+  const now=new Date();
+  const endDate=new Date('2025-10-16T10:00:00');
+  const diffDays=Math.ceil((endDate-now)/(1000*60*60*24));
+  return Math.max(0,diffDays-1);
+}
+
+['playerPoints','goldInput','silverInput','bronzeInput'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',updateCalculations);
+});
+document.getElementById('deluxe').addEventListener('change',updateCalculations);
+
+updateCalculations();
+</script>
+</body>
+</html>
